@@ -1,0 +1,54 @@
+'use strict';
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+
+const url=new URL(process.env.SMARTCITY_URL || 'http://127.0.0.1:5173');
+if (!['localhost','127.0.0.1','[::1]'].includes(url.hostname)) throw Error('Use a local demo preview.');
+const shots=process.env.SMARTCITY_SHOTS || path.join(__dirname,'..','Screenshots');
+(async()=>{
+  fs.mkdirSync(shots,{recursive:true});
+  const browser=await chromium.launch({executablePath:process.env.CHROME_BIN || undefined,headless:true,args:['--no-sandbox']});
+  try{
+    const page=await browser.newPage({viewport:{width:1440,height:1000}});
+    const errors=[];
+    page.on('pageerror', error=>errors.push(error.message));
+    assert.equal((await page.goto(url.href)).status(),200);
+    assert.equal(await page.locator('html').getAttribute('lang'),'uk');
+    assert.equal(await page.getByRole('article').count(),6);
+    assert.match(await page.locator('.metric-total').innerText(),/^6\b/);
+    await page.screenshot({path:path.join(shots,'HW_React.png'),fullPage:true});
+    await page.getByRole('searchbox').fill('набережної');
+    assert.equal(await page.getByRole('article').count(),1);
+    await page.getByRole('searchbox').fill('');
+    await page.getByLabel('Фільтр за статусом').selectOption('Warning');
+    assert.equal(await page.getByRole('article').count(),1);
+    await page.getByLabel('Фільтр за статусом').selectOption('');
+    await page.getByRole('button',{name:'Додати пристрій'}).click();
+    await page.getByLabel('Назва',{exact:true}).fill('Тестовий маяк');
+    await page.getByLabel('Зона',{exact:true}).fill('Центр');
+    await page.getByLabel('Тип',{exact:true}).selectOption('Lighting');
+    await page.getByLabel('Статус',{exact:true}).selectOption('Warning');
+    await page.getByLabel('Опис',{exact:true}).fill('<strong>Безпечний опис</strong><script>ignored</script><img src="unused.png">');
+    await page.getByRole('button',{name:'Зберегти',exact:true}).click();
+    const row=page.locator('.device-card').filter({hasText:'Тестовий маяк'});
+    assert.equal(await page.getByRole('article').count(),7);
+    assert.equal(await row.locator('.device-description strong').textContent(),'Безпечний опис');
+    assert.equal(await row.locator('.device-description script, .device-description img').count(),0);
+    assert.match(await page.locator('.metric-warning').innerText(),/^2\b/);
+    await row.getByRole('button',{name:'Редагувати: Тестовий маяк'}).click();
+    await page.getByLabel('Назва',{exact:true}).fill('Маяк тестовий');
+    await page.getByLabel('Статус',{exact:true}).selectOption('Offline');
+    await page.getByRole('button',{name:'Зберегти',exact:true}).click();
+    assert.match(await page.locator('.metric-offline').innerText(),/^2\b/);
+    await page.getByRole('button',{name:'Видалити: Маяк тестовий'}).click();
+    await page.getByRole('dialog').getByRole('button',{name:'Видалити',exact:true}).click();
+    assert.equal(await page.getByRole('article').count(),6);
+    assert.deepEqual(errors,[]);
+    const phone=await browser.newPage({viewport:{width:390,height:844},isMobile:true,deviceScaleFactor:1,hasTouch:true});
+    await phone.goto(url.href);
+    assert.equal(await phone.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+    console.log('PASS: 6 devices, search, status filter, create/edit/delete, recomputed metrics, HTML sanitization, 390px layout.');
+  } finally {await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});
