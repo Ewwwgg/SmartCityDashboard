@@ -12,6 +12,7 @@ const shots=process.env.SMARTCITY_SHOTS || path.join(__dirname,'..','Screenshots
   const browser=await chromium.launch({executablePath:process.env.CHROME_BIN || undefined,headless:true,args:['--no-sandbox']});
   try{
     const page=await browser.newPage({viewport:{width:1440,height:1000}});
+    page.setDefaultTimeout(5_000);
     const errors=[];
     page.on('pageerror', error=>errors.push(error.message));
     assert.equal((await page.goto(url.href)).status(),200);
@@ -28,9 +29,9 @@ const shots=process.env.SMARTCITY_SHOTS || path.join(__dirname,'..','Screenshots
     await page.getByRole('button',{name:'Додати пристрій'}).click();
     await page.getByLabel('Назва',{exact:true}).fill('Тестовий маяк');
     await page.getByLabel('Зона',{exact:true}).fill('Центр');
-    await page.getByLabel('Тип',{exact:true}).selectOption('Lighting');
-    await page.getByLabel('Статус',{exact:true}).selectOption('Warning');
-    await page.getByLabel('Опис',{exact:true}).fill('<strong>Безпечний опис</strong><script>ignored</script><img src="unused.png">');
+    await page.getByRole('dialog').locator('select').nth(0).selectOption('Lighting');
+    await page.getByRole('dialog').locator('select').nth(1).selectOption('Warning');
+    await page.getByRole('dialog').locator('textarea').fill('<strong>Безпечний опис</strong><script>ignored</script><img src="unused.png">');
     await page.getByRole('button',{name:'Зберегти',exact:true}).click();
     const row=page.locator('.device-card').filter({hasText:'Тестовий маяк'});
     assert.equal(await page.getByRole('article').count(),7);
@@ -39,7 +40,7 @@ const shots=process.env.SMARTCITY_SHOTS || path.join(__dirname,'..','Screenshots
     assert.match(await page.locator('.metric-warning').innerText(),/^2\b/);
     await row.getByRole('button',{name:'Редагувати: Тестовий маяк'}).click();
     await page.getByLabel('Назва',{exact:true}).fill('Маяк тестовий');
-    await page.getByLabel('Статус',{exact:true}).selectOption('Offline');
+    await page.getByRole('dialog').locator('select').nth(1).selectOption('Offline');
     await page.getByRole('button',{name:'Зберегти',exact:true}).click();
     assert.match(await page.locator('.metric-offline').innerText(),/^2\b/);
     await page.getByRole('button',{name:'Видалити: Маяк тестовий'}).click();

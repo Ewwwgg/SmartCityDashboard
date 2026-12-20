@@ -17,7 +17,7 @@ export function Modal({ children, onClose, title }) {
   </dialog>;
 }
 
-export default function DeviceForm({ initial = EMPTY_DEVICE, onSave, onCancel }) {
+export default function DeviceForm({ initial = EMPTY_DEVICE, onSave, onCancel, busy = false, error: serverError = '' }) {
   const [device, setDevice] = useState(() => ({ ...EMPTY_DEVICE, ...initial }));
   const [error, setError] = useState('');
   const bind = key => ({ value: device[key], onChange: e => {
@@ -36,11 +36,12 @@ export default function DeviceForm({ initial = EMPTY_DEVICE, onSave, onCancel })
       <label>Назва<input required maxLength={80} {...bind('name')} /></label>
       <label>Зона<input list="zones" required maxLength={60} {...bind('zone')} /><datalist id="zones">{DEVICE_ZONES.map(zone => <option value={zone} key={zone} />)}</datalist></label>
       <div className="form-row">
-        <label>Тип<select {...bind('type')}>{Object.entries(DEVICE_TYPES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-        <label>Статус<select {...bind('status')}>{Object.entries(DEVICE_STATUSES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+        <label>Тип<select aria-label="Тип" {...bind('type')}>{Object.entries(DEVICE_TYPES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+        <label>Статус<select aria-label="Статус" {...bind('status')}>{Object.entries(DEVICE_STATUSES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
       </div>
       <label><span id="description-label">Опис</span><textarea maxLength={800} rows={4} {...bind('description')} aria-labelledby="description-label" aria-describedby="description-tip" /><small id="description-tip">Підтримуються базові теги форматування. Активний вміст видаляється.</small></label>
-      <div className="modal-actions"><button className="button secondary" type="button" onClick={onCancel}>Скасувати</button><button className="button primary" type="submit">Зберегти</button></div>
+      {serverError && <p className="notice" role="alert">{serverError}</p>}
+      <div className="modal-actions"><button className="button secondary" type="button" onClick={onCancel}>Скасувати</button><button className="button primary" type="submit" disabled={busy}>Зберегти</button></div>
     </form>
   </Modal>;
 }
