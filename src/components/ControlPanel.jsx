@@ -19,7 +19,7 @@ export default function ControlPanel({ stats = {}, query = '', statusFilter = ''
       <div className="tools">
         <label className="search"><Icon name="Search" size={18} /><span className="sr-only">Пошук пристроїв</span><input type="search" value={query} onChange={e => onQueryChange(e.target.value)} placeholder="Пошук пристроїв" /></label>
         <label><span className="sr-only">Фільтр за статусом</span><select value={statusFilter} onChange={e => onStatusChange(e.target.value)}><option value="">Усі статуси</option>{Object.entries(DEVICE_STATUSES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-        <button className="button primary" type="button" onClick={onCreate}><Icon name="Plus" size={18} />Додати пристрій</button>
+        {onCreate && <button className="button primary" type="button" onClick={onCreate}><Icon name="Plus" size={18} />Додати пристрій</button>}
       </div>
     </section>
   </>;

@@ -24,8 +24,8 @@ export default function DeviceCard({ device, onEdit, onDelete }) {
     <p className="zone"><Icon name="Pin" size={15} />{zone}</p>
     {safeDescription ? <div className="device-description" dangerouslySetInnerHTML={{ __html: safeDescription }} /> : <p className="device-description">Без опису</p>}
     <div className="card-actions">
-      <button className="button secondary" type="button" onClick={() => onEdit(device)} aria-label={`Редагувати: ${name}`}><Icon name="Edit" size={16} />Редагувати</button>
-      <button className="button icon-only" type="button" onClick={() => onDelete(device)} aria-label={`Видалити: ${name}`}><Icon name="Trash" size={18} /></button>
+      {onEdit && <button className="button secondary" type="button" onClick={() => onEdit(device)} aria-label={`Редагувати: ${name}`}><Icon name="Edit" size={16} />Редагувати</button>}
+      {onDelete && <button className="button icon-only" type="button" onClick={() => onDelete(device)} aria-label={`Видалити: ${name}`}><Icon name="Trash" size={18} /></button>}
     </div>
   </article>;
 }

@@ -37,11 +37,27 @@ export async function migrateDevices(connection) {
   }
 }
 
+export async function migrateAccounts(connection) {
+  const version = '002-users';
+  const lockName = 'smartcity-dashboard-accounts';
+  const [lock] = await connection.execute('SELECT GET_LOCK(?,30) AS acquired',[lockName]);
+  if(lock[0].acquired !== 1) throw Error('Міграцію вже виконує інший процес.');
+  try {
+    const [rows] = await connection.execute('SELECT version FROM SchemaMigrations WHERE version=?',[version]);
+    if(rows.length) return false;
+    const ddl=await readFile(new URL('../migrations/002-users.sql',import.meta.url),'utf8');
+    for(const statement of ddl.split(';').map(value=>value.trim()).filter(Boolean)) await connection.execute(statement);
+    await connection.execute('INSERT INTO SchemaMigrations(version) VALUES(?)',[version]);
+    return true;
+  }finally{await connection.execute('SELECT RELEASE_LOCK(?)',[lockName]);}
+}
+
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   let connection;
   try {
     connection = await mysql.createConnection(mysqlConfig());
     console.log(await migrateDevices(connection) ? '001-devices: міграцію застосовано.' : '001-devices: уже застосовано.');
+    console.log(await migrateAccounts(connection) ? '002-users: міграцію застосовано.' : '002-users: уже застосовано.');
   } catch {
     console.error('Не вдалося застосувати міграцію. Перевірте підключення та права MySQL.');
     process.exitCode = 1;

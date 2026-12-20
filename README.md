@@ -1,31 +1,10 @@
-# Smart City Dashboard
+# SmartCityDashboard
 
-Навчальна панель міської інфраструктури IT STEP. Перший етап: React, JSX, Vite, CSS.
+Навчальна панель IT STEP для обліку камер, вуличних світильників і сенсорів. Український інтерфейс, адаптивний макет, React 18, JSX, Vite, чистий CSS, Node.js, Express і MySQL.
 
-## Запуск
+## Локальний запуск
 
-Потрібен Node.js 20 або новіший. У корені проєкту:
-
-```sh
-npm ci
-npm run dev
-```
-
-Відкрийте адресу, яку виведе Vite (стандартно `http://localhost:5173`). Збірка: `npm run build`.
-
-## Що реалізовано
-
-- Шість демонстраційних записів: камери, освітлення та датчики. Для кожного пристрою зберігаються `id`, `name`, `zone`, `type`, `status`, `description`.
-- Додавання, перегляд, редагування, підтвердження видалення. Пошук за назвою чи зоною та фільтр за статусом. Підсумкові лічильники оновлюються одразу.
-- `App` містить стан `useState`; `Header`, `ControlPanel`, `DeviceList`, `DeviceCard`, `StatusBadge` отримують дані через props. У коді є деструктуризація зі значеннями за замовчуванням, spread, `map/key`, фрагменти, умовний рендеринг, динамічні CSS-класи й незмінні оновлення через `map/filter` та створення копій.
-- Опис перед `dangerouslySetInnerHTML` очищається через DOMPurify з дозволеним списком тегів. HTML-атрибути не дозволені.
-- У цьому етапі зміни існують у пам’яті React і скидаються після перезавантаження сторінки. Серверної бази даних або реальних міських датчиків тут немає.
-
-Скриншот: [HW_React.png](Screenshots/HW_React.png).
-
-## Етап 2: Express + MySQL
-
-Потрібні Node.js 22.9+ та MySQL 8. Створіть порожню схему `smartcity` і окремого користувача із доступом тільки до цієї схеми. Скопіюйте `backend/.env.example` у `backend/.env` і вкажіть власний пароль. Не додавайте цей файл до Git.
+Потрібні Node.js 22.9+ та MySQL 8. Створіть порожню схему `smartcity` і окремого користувача MySQL із доступом лише до цієї схеми. Скопіюйте [backend/.env.example](backend/.env.example) у `backend/.env`. Вкажіть локальний пароль MySQL, пошту адміністратора й новий пароль від 12 символів (максимум 128 байтів). Файл `.env` не комітьте.
 
 ```sh
 npm ci
@@ -34,8 +13,37 @@ npm run migrate --prefix backend
 npm start --prefix backend
 ```
 
-В іншому терміналі виконайте `npm run dev` та відкрийте http://127.0.0.1:5173. Vite проксіює `/api` до Express на 3001; API етапу MySQL призначений лише для локального запуску, без авторизації.
+В іншому терміналі виконайте `npm run dev` та відкрийте [http://127.0.0.1:5173](http://127.0.0.1:5173). Vite проксіює `/api` на Express (порт 3001), тому окремий CORS-доступ не потрібен. `npm run build` створює `dist/`; локальний перегляд збірки: `npm run preview` із запущеним API.
 
-`GET /api/devices`, `GET /api/devices/:id`, `POST /api/devices`, `PUT /api/devices/:id`, `DELETE /api/devices/:id`. Запити використовують підготовлені параметри mysql2. Міграція створює `Devices` і додає 6 записів одноразово.
+Міграції створюють `Devices`, `Users`, `Roles` і `Sessions`. Шість демонстраційних пристроїв додаються один раз. Під час першого запуску API створює адміністратора з `ADMIN_EMAIL` і `ADMIN_PASSWORD`, якщо адміністратора ще немає. Після цього завантажувальний пароль можна прибрати з оточення. Не використовуйте демодані для реального міського моніторингу.
 
-`npm test --prefix backend` запускає швидкі тести. Для реального тесту `npm run test:mysql --prefix backend` задайте окрему тестову схему із суфіксом `_test`, наприклад `smartcity_test`. Перевірено MySQL Community Server 8.4.13, створення/читання/оновлення/видалення та відновлення рядка після перезапуску **API і MySQL**. Скриншоти: [відповідь API](Screenshots/HW_MySQL.png), [CRUD](Screenshots/HW_CRUD.png).
+## Ролі та безпека
+
+| Роль | Перегляд | Додавання й редагування | Видалення | Керування ролями |
+| --- | --- | --- | --- | --- |
+| Admin | Так | Так | Так | Так |
+| Operator | Так | Так | Ні | Ні |
+| Viewer | Так | Ні | Ні | Ні |
+
+Реєстрація завжди призначає Viewer. Сервер читає актуальну роль із MySQL і повертає 401 без сесії та 403 без потрібної ролі. Адміністратор не може змінити власну роль. Паролі хешуються через scrypt із випадковою сіллю. Сесія зберігається у cookie HttpOnly/SameSite=Strict на 8 годин; сервер зберігає лише хеш токена. Вихід відкликає поточну сесію. Для розгортання поза локальним комп’ютером потрібні HTTPS, `COOKIE_SECURE=true`, ізольований MySQL та TLS із перевіреним CA (`MYSQL_SSL_CA_FILE`).
+
+Назва й зона відображаються як текст. Для технічного опису навчальний `dangerouslySetInnerHTML` отримує тільки результат DOMPurify з вузьким списком дозволених тегів і без атрибутів. SQL — параметризовані запити mysql2. Помилки повертаються без SQL, паролів чи даних сесії.
+
+## API
+
+- `GET /api/devices` і `GET /api/devices/:id`
+- `POST /api/devices`, `PUT /api/devices/:id`, `DELETE /api/devices/:id`
+- `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`
+- `GET /api/users`, `PATCH /api/users/:id/role` (Admin)
+
+## Етапи, докази й перевірки
+
+| Тег | Результат | Справжні скриншоти |
+| --- | --- | --- |
+| `smartcity-react` | Локальний React CRUD, пошук, статуси й лічильники. App, Header, ControlPanel, DeviceList, DeviceCard, StatusBadge; useState, props, JSX Fragment, spread, map/key та незмінні оновлення. | [React](Screenshots/HW_React.png) |
+| `smartcity-mysql` | Express, міграції, REST CRUD. Тестовий запис зберігся після перезапуску API і MySQL 8.4.13. | [API](Screenshots/HW_MySQL.png), [CRUD](Screenshots/HW_CRUD.png) |
+| `smartcity-roles` | Вхід, реєстрація, матриця доступу, керування ролями та мобільний вигляд. | [Ролі](Screenshots/HW_Roles.png), [Права](Screenshots/HW_Permissions.png), [Мобільний вигляд](Screenshots/HW_Mobile.png) |
+
+`npm test --prefix backend` перевіряє валідацію, параметризацію, REST і відповіді помилок. `npm run test:mysql --prefix backend` запускає тест із реальною БД; вкажіть окрему тестову схему з суфіксом `_test`, наприклад `smartcity_test`. Тест не використовує робочу БД.
+
+Браузерна перевірка Chromium охопила CRUD, пошук, статуси, лічильники, ширину 390 px, очищення HTML без втрати допустимого форматування, вхід та вихід, реєстрацію Viewer і обмеження всіх ролей. Скриншоти знято в локальному середовищі; публічний сайт не розгортався.
